@@ -1,7 +1,7 @@
 name: Instagram EB
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "8,23,38,53 * * * *"
   push:
     branches: [main]
     paths: [".github/workflows/instagram.yml", "scripts/instagram_publish.py"]
