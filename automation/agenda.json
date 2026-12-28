@@ -251,7 +251,7 @@
     "post_id": 10,
     "scheduled_at": "2026-12-28T21:27:00.000Z",
     "timezone": "America/Sao_Paulo",
-    "status": "agendado",
+    "status": "cancelado",
     "approved_at": "2026-12-28T21:23:28.327Z",
     "history": [
       {
@@ -260,7 +260,17 @@
         "detail": {
           "scheduled_at": "2026-12-28T21:27:00.000Z"
         }
+      },
+      {
+        "event": "cancelado",
+        "at": "2026-12-28T21:34:16.731Z",
+        "detail": {
+          "previous_status": "agendado",
+          "reason": "Cancelado pelo painel."
+        }
       }
-    ]
+    ],
+    "cancelled_at": "2026-12-28T21:34:16.731Z",
+    "cancel_reason": "Cancelado pelo painel."
   }
 ]
