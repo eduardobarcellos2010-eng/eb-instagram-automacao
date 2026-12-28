@@ -6,7 +6,7 @@ Os segredos são IG_TOKEN e IG_USER_ID. Nunca os coloque no código.
 
 - verificar consulta a conta sem postar. Mudanças no workflow ou no publicador também acionam essa consulta.
 - agendar recebe um ID aprovado e horário futuro em YYYY-MM-DDTHH:MM (São Paulo).
-- publicar envia imediatamente. processar envia no máximo um item vencido.
+- processar publica automaticamente no máximo um item aprovado e vencido. Não há publicação manual imediata.
 - A fila é consultada aos minutos 07, 22, 37 e 52 UTC. O GitHub pode atrasar execuções.
 - Atrasos superiores a uma hora ficam em revisar_atraso. Falhas podem deixar revisar ou publicando.
   Confira primeiro o Instagram e os logs. Se publicado, registre media_id, published_at e status publicado.

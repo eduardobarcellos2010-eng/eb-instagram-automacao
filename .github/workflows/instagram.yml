@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: publicar, agendar, processar ou verificar
+        description: agendar, processar ou verificar
         required: true
         type: choice
-        options: [publicar, agendar, processar, verificar, diagnosticar]
+        options: [agendar, processar, verificar, diagnosticar]
       post_id:
         required: false
         type: string

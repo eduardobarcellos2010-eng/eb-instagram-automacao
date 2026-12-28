@@ -150,7 +150,7 @@ def asutc(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--operation", required=True, choices=("agendar", "publicar", "verificar", "diagnosticar", "processar", "aguardar"))
+    parser.add_argument("--operation", required=True, choices=("agendar", "verificar", "diagnosticar", "processar", "aguardar"))
     parser.add_argument("--post-id", default="")
     parser.add_argument("--scheduled-at", default="")
     args = parser.parse_args()
@@ -160,7 +160,7 @@ def main():
     if args.post_id and not re.fullmatch(r"[1-9][0-9]*", args.post_id):
         raise RuntimeError("ID invalido")
     existing = next((i for i in agenda if str(i["post_id"]) == args.post_id), None)
-    if args.operation in ("publicar", "agendar") and existing is not None:
+    if args.operation == "agendar" and existing is not None:
         if existing.get("status") != "agendado" or existing.get("media_id"):
             raise RuntimeError("Post bloqueado: " + str(existing.get("status")))
 
@@ -202,25 +202,18 @@ def main():
         return
 
     now = datetime.now(timezone.utc)
-    if args.operation == "publicar":
-        if not args.post_id:
-            raise RuntimeError("post_id required")
-        if existing is None:
-            existing = {"post_id": int(args.post_id)}
-            agenda.append(existing)
-    else:
-        due = sorted((i for i in agenda if i.get("status") == "agendado"
-                      and asutc(i["scheduled_at"]) <= now), key=lambda i: asutc(i["scheduled_at"]))
-        if not due:
-            print("SEM_PUBLICACOES_PENDENTES")
-            return
-        existing = due[0]
-        if now - asutc(existing["scheduled_at"]) > timedelta(hours=1):
-            for item in due:
-                if now - asutc(item["scheduled_at"]) > timedelta(hours=1):
-                    item["status"] = "revisar_atraso"
-            save(AGENDA, agenda)
-            raise RuntimeError("Atraso superior a uma hora. Revisar agenda.")
+    due = sorted((i for i in agenda if i.get("status") == "agendado"
+                  and asutc(i["scheduled_at"]) <= now), key=lambda i: asutc(i["scheduled_at"]))
+    if not due:
+        print("SEM_PUBLICACOES_PENDENTES")
+        return
+    existing = due[0]
+    if now - asutc(existing["scheduled_at"]) > timedelta(hours=1):
+        for item in due:
+            if now - asutc(item["scheduled_at"]) > timedelta(hours=1):
+                item["status"] = "revisar_atraso"
+        save(AGENDA, agenda)
+        raise RuntimeError("Atraso superior a uma hora. Revisar agenda.")
 
     if existing.get("media_id"):
         raise RuntimeError("Post ja possui media_id")
