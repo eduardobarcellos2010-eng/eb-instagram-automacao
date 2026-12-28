@@ -1,23 +1,15 @@
-﻿# EB Instagram Automação
+# EB Instagram Automação
 
-Este repositório reúne os carrosséis aprovados, as imagens de publicação, as copies e a agenda do Instagram **@eduardobarcellos**.
+A fonte oficial é automation/agenda.json na main. O catálogo fica em automation/posts.json.
+O arquivo agenda.json na raiz é legado. Use GitHub Actions > Instagram EB na main.
+Os segredos são IG_TOKEN e IG_USER_ID. Nunca os coloque no código.
 
-## Como a publicação funciona
-
-- O painel privado é usado para revisar, agendar ou publicar um carrossel.
-- A agenda oficial fica em `automation/agenda.json`.
-- A automação na Cloudflare verifica a agenda a cada minuto, sem depender do computador ligado.
-- Para cada post pendente, ela dispara o workflow do GitHub uma única vez por ciclo de cinco minutos.
-- Se a Meta devolver um erro temporário, a tentativa fica registrada na agenda e o sistema tenta novamente automaticamente.
-- O workflow registra o ID da publicação ao concluir.
-
-## Fonte de verdade
-
-- Conteúdo e copy: `automation/posts.json`
-- Agenda e histórico: `automation/agenda.json`
-- Imagens publicáveis: `dashboard/instagram-assets/`
-- Pré-visualizações: `dashboard/carrosseis/`
-
-## Regra de publicação
-
-Publique apenas imagens finais, em 1080 × 1350, que tenham sido revisadas na prancha de validação. Cada URL de imagem precisa responder publicamente antes do agendamento.
+- verificar consulta a conta sem postar. Mudanças no workflow ou no publicador também acionam essa consulta.
+- agendar recebe um ID aprovado e horário futuro em YYYY-MM-DDTHH:MM (São Paulo).
+- publicar envia imediatamente. processar envia no máximo um item vencido.
+- A fila é consultada aos minutos 07, 22, 37 e 52 UTC. O GitHub pode atrasar execuções.
+- Atrasos superiores a uma hora ficam em revisar_atraso. Falhas podem deixar revisar ou publicando.
+  Confira primeiro o Instagram e os logs. Se publicado, registre media_id, published_at e status publicado.
+  Somente após confirmar ausência e encerrar a execução, revise o conteúdo e ajuste o status para agendado com nova data futura e fuso explícito.
+- Publicados e cancelados ficam bloqueados. Faça revisão editorial antes de agendar.
+- Testes sem envio com python -B -m unittest test_instagram.

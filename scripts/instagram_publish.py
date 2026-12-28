@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import json
 import os
 import time
@@ -149,11 +150,19 @@ def asutc(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--operation", required=True)
+    parser.add_argument("--operation", required=True, choices=("agendar", "publicar", "verificar", "diagnosticar", "processar", "aguardar"))
     parser.add_argument("--post-id", default="")
     parser.add_argument("--scheduled-at", default="")
     args = parser.parse_args()
-    agenda = load(AGENDA, [])
+    agenda = load(AGENDA, None)
+    if not isinstance(agenda, list) or len({str(i["post_id"]) for i in agenda}) != len(agenda):
+        raise RuntimeError("Agenda ausente, invalida ou com IDs repetidos")
+    if args.post_id and not re.fullmatch(r"[1-9][0-9]*", args.post_id):
+        raise RuntimeError("ID invalido")
+    existing = next((i for i in agenda if str(i["post_id"]) == args.post_id), None)
+    if args.operation in ("publicar", "agendar") and existing is not None:
+        if existing.get("status") != "agendado" or existing.get("media_id"):
+            raise RuntimeError("Post bloqueado: " + str(existing.get("status")))
 
     if args.operation == "agendar":
         if not args.post_id or not args.scheduled_at:
@@ -192,55 +201,53 @@ def main():
         print("INSTAGRAM_OK", profile.get("username", ""))
         return
 
+    now = datetime.now(timezone.utc)
     if args.operation == "publicar":
         if not args.post_id:
             raise RuntimeError("post_id required")
-        existing = next((item for item in agenda if str(item["post_id"]) == str(args.post_id)), None)
-        if existing and existing.get("status") == "publicado":
-            print("JA_PUBLICADO", args.post_id, existing.get("media_id", ""))
-            return
-        media_id = publish(args.post_id)
         if existing is None:
             existing = {"post_id": int(args.post_id)}
             agenda.append(existing)
-        existing.update({"status": "publicado", "published_at": datetime.now(timezone.utc).isoformat(), "media_id": media_id})
-        for key in ("attempts", "last_error", "last_attempt_at"):
-            existing.pop(key, None)
-        save(AGENDA, agenda)
-        print("PUBLICADO", args.post_id, media_id)
-        return
+    else:
+        due = sorted((i for i in agenda if i.get("status") == "agendado"
+                      and asutc(i["scheduled_at"]) <= now), key=lambda i: asutc(i["scheduled_at"]))
+        if not due:
+            print("SEM_PUBLICACOES_PENDENTES")
+            return
+        existing = due[0]
+        if now - asutc(existing["scheduled_at"]) > timedelta(hours=1):
+            for item in due:
+                if now - asutc(item["scheduled_at"]) > timedelta(hours=1):
+                    item["status"] = "revisar_atraso"
+            save(AGENDA, agenda)
+            raise RuntimeError("Atraso superior a uma hora. Revisar agenda.")
 
-    if args.operation == "publicar_teste":
-        if not args.post_id:
-            raise RuntimeError("post_id required")
-        media_id = publish(args.post_id)
-        print("PUBLICADO_TESTE", args.post_id, media_id)
-        return
-
-    now = datetime.now(timezone.utc)
-    changed = False
-    for item in agenda:
-        if item.get("status") == "agendado" and asutc(item["scheduled_at"]) <= now:
-            try:
-                item.update({"status": "publicando", "last_attempt_at": now.isoformat()})
-                save(AGENDA, agenda)
-                item.update({"status": "publicado", "published_at": now.isoformat(), "media_id": publish(item["post_id"])})
-                for key in ("attempts", "last_error", "last_attempt_at"):
-                    item.pop(key, None)
-            except Exception as exc:
-                item.update(
-                    {
-                        "status": "agendado",
-                        "attempts": int(item.get("attempts", 0)) + 1,
-                        "last_attempt_at": now.isoformat(),
-                        "last_error": str(exc),
-                    }
-                )
-                print("TENTATIVA_FALHOU", item["post_id"], str(exc))
-            changed = True
-    if changed:
+    if existing.get("media_id"):
+        raise RuntimeError("Post ja possui media_id")
+    pid = existing["post_id"]
+    if not os.getenv("IG_TOKEN") or not os.getenv("IG_USER_ID"):
+        raise RuntimeError("IG secrets not configured")
+    existing.update(status="publicando", last_attempt_at=now.isoformat())
+    save(AGENDA, agenda)
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        # Record the reservation remotely before any Instagram write.
+        for command in (["add", "automation/agenda.json"],
+                        ["commit", "-m", f"Reserva publicacao {pid}"],
+                        ["push", "origin", "HEAD:main"]):
+            subprocess.run(["git", *command], cwd=ROOT, check=True)
+    try:
+        media_id = publish(pid)
+        if not media_id:
+            raise RuntimeError("Instagram sem media_id")
+    except Exception as exc:
+        existing.update(status="revisar", last_error=type(exc).__name__)
         save(AGENDA, agenda)
-    print("PROCESSADO" if changed else "SEM_PUBLICACOES_PENDENTES")
+        raise
+    existing.update(status="publicado", published_at=datetime.now(timezone.utc).isoformat(), media_id=media_id)
+    for key in ("attempts", "last_error", "last_attempt_at"):
+        existing.pop(key, None)
+    save(AGENDA, agenda)
+    print("PUBLICADO", pid, media_id)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 name: Instagram EB
 on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/instagram.yml", "scripts/instagram_publish.py"]
   workflow_dispatch:
     inputs:
       operation:
@@ -21,27 +26,34 @@ concurrency:
   cancel-in-progress: false
 jobs:
   executar:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Executar publicacao ou agenda
-        env:
-          IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-        run: |
-          git pull --rebase origin main
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            python scripts/instagram_publish.py --operation processar
-          else
-            python scripts/instagram_publish.py --operation "${{ inputs.operation }}" --post-id "${{ inputs.post_id }}" --scheduled-at "${{ inputs.scheduled_at }}"
-          fi
-      - name: Salvar alteracao de agenda
+      - name: Preparar agenda
         run: |
           git config user.name 'EB Automacao'
           git config user.email 'actions@github.com'
+          git pull --ff-only origin main
+      - name: Executar publicacao ou agenda
+        env:
+          OPERATION: ${{ inputs.operation }}
+          POST_ID: ${{ inputs.post_id }}
+          SCHEDULED_AT: ${{ inputs.scheduled_at }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push) python scripts/instagram_publish.py --operation verificar ;;
+            schedule) python scripts/instagram_publish.py --operation processar ;;
+            workflow_dispatch) python scripts/instagram_publish.py --operation "$OPERATION" --post-id "$POST_ID" --scheduled-at "$SCHEDULED_AT" ;;
+          esac
+      - name: Salvar alteracao de agenda
+        if: always() && github.event_name != 'push'
+        run: |
           git add automation/agenda.json
           if git diff --cached --quiet; then
             echo 'AGENDA_SEM_ALTERACAO'
