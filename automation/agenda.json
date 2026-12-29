@@ -277,7 +277,7 @@
     "post_id": 9,
     "scheduled_at": "2026-12-29T05:40:00.000Z",
     "timezone": "America/Sao_Paulo",
-    "status": "agendado",
+    "status": "publicando",
     "approved_at": "2026-12-29T05:36:28.023Z",
     "history": [
       {
@@ -287,6 +287,7 @@
           "scheduled_at": "2026-12-29T05:40:00.000Z"
         }
       }
-    ]
+    ],
+    "last_attempt_at": "2026-12-29T05:40:44.097791+00:00"
   }
 ]
