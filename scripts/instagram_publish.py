@@ -6,10 +6,14 @@ import json
 import os
 import time
 import re
+from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENDA = ROOT / "automation" / "agenda.json"
@@ -46,6 +50,51 @@ def post_type(post):
     return "carousel"
 
 
+def relative_luminance(rgb):
+    values = np.asarray(rgb, dtype=np.float32) / 255.0
+    linear = np.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
+    return float(linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722)
+
+
+def validate_image_bytes(data, label):
+    try:
+        with Image.open(BytesIO(data)) as source:
+            if source.format not in {"PNG", "JPEG"}:
+                raise RuntimeError(f"Unsupported carousel image format: {source.format}")
+            image = np.asarray(source.convert("RGB"))
+    except Exception as exc:
+        raise RuntimeError(f"Carousel image cannot be decoded: {label} ({exc})") from exc
+
+    height, width, _ = image.shape
+    if (width, height) != (1080, 1350):
+        raise RuntimeError(f"Carousel image must be 1080x1350: {label} ({width}x{height})")
+
+    # Compare visible foreground edges with the dominant corner background. This
+    # catches dark text rendered on the navy template before Instagram can publish it.
+    corners = np.concatenate((
+        image[:40, :40].reshape(-1, 3), image[:40, -40:].reshape(-1, 3),
+        image[-40:, :40].reshape(-1, 3), image[-40:, -40:].reshape(-1, 3),
+    ))
+    background = np.median(corners, axis=0)
+    background_luminance = relative_luminance(background)
+    if background_luminance < 0.08:
+        crop = image[int(height * 0.12):int(height * 0.88), int(width * 0.04):int(width * 0.96)].astype(np.int16)
+        horizontal = np.max(np.abs(crop[:-1, 1:] - crop[:-1, :-1]), axis=2)
+        vertical = np.max(np.abs(crop[1:, :-1] - crop[:-1, :-1]), axis=2)
+        edge = np.maximum(horizontal, vertical)
+        changed = np.max(np.abs(crop[:-1, :-1] - background), axis=2) > 28
+        visible_edges = (edge >= 20) & changed
+        edge_count = int(visible_edges.sum())
+        if edge_count >= 1000:
+            pixels = crop[:-1, :-1].astype(np.float32) / 255.0
+            linear = np.where(pixels <= 0.04045, pixels / 12.92, ((pixels + 0.055) / 1.055) ** 2.4)
+            luminance = linear[:, :, 0] * 0.2126 + linear[:, :, 1] * 0.7152 + linear[:, :, 2] * 0.0722
+            contrast = (np.maximum(luminance, background_luminance) + 0.05) / (np.minimum(luminance, background_luminance) + 0.05)
+            low_contrast = int((visible_edges & (contrast < 2.0)).sum())
+            if low_contrast / edge_count > 0.35:
+                raise RuntimeError(f"Carousel slide has low-contrast text on a dark background: {label}")
+
+
 def validate_post(post):
     if not isinstance(post.get("caption"), str) or not post["caption"].strip():
         raise RuntimeError("Post caption is missing")
@@ -72,13 +121,16 @@ def validate_post(post):
         raise RuntimeError(f"Carousel images must be ordered 01..{len(images)}; got {numbers}")
     for image in images:
         try:
-            with urlopen(Request(image, method="HEAD", headers={"User-Agent": "EB-Instagram-Automation/1.0"}), timeout=20) as response:
+            with urlopen(Request(image, headers={"User-Agent": "EB-Instagram-Automation/1.0"}), timeout=30) as response:
                 content_type = response.headers.get("Content-Type", "")
                 if response.status != 200 or "image/" not in content_type:
                     raise RuntimeError(f"Image is not public PNG/JPEG: {image}")
+                data = response.read(20 * 1024 * 1024 + 1)
+                if len(data) > 20 * 1024 * 1024:
+                    raise RuntimeError(f"Carousel image exceeds 20 MB: {image}")
+            validate_image_bytes(data, image)
         except Exception as exc:
             raise RuntimeError(f"Image preflight failed: {image} ({exc})") from exc
-
 
 def find(post_id):
     for post in load(POSTS, []):
