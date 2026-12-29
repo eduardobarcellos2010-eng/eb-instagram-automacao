@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, subprocess, tempfile, shutil
+import os, subprocess, tempfile
 from pathlib import Path
 from urllib.parse import quote
 from PIL import Image
