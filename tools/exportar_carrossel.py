@@ -26,9 +26,9 @@ def main() -> int:
             url = f"{url_base}?export={n}"
             command = [str(CHROME), "--headless=new", "--disable-gpu", "--hide-scrollbars",
                        "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
-                       f"--user-data-dir={profile}", "--window-size=1080,1350",
-                       f"--screenshot={target}", url]
-            subprocess.run(command, check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                       f"--user-data-dir={profile}", "--window-size=1080,1350", "--timeout=1500",
+                       f"--screenshot={target.resolve()}", url]
+            result = subprocess.run(command, check=True, timeout=60, capture_output=True, text=True)
             if not target.exists(): raise RuntimeError(f"Slide {n} n?o foi renderizado")
         validar(args.saida, args.slides)
         prancha(args.saida, args.slides)
