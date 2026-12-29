@@ -308,5 +308,21 @@
     ],
     "published_at": "2026-12-29T06:09:48.409973+00:00",
     "media_id": "18124112666601187"
+  },
+  {
+    "post_id": 6,
+    "scheduled_at": "2026-12-29T20:55:00.000Z",
+    "timezone": "America/Sao_Paulo",
+    "status": "agendado",
+    "approved_at": "2026-12-29T20:50:17.861Z",
+    "history": [
+      {
+        "event": "aprovado_e_agendado",
+        "at": "2026-12-29T20:50:17.861Z",
+        "detail": {
+          "scheduled_at": "2026-12-29T20:55:00.000Z"
+        }
+      }
+    ]
   }
 ]
