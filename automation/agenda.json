@@ -313,7 +313,7 @@
     "post_id": 6,
     "scheduled_at": "2026-12-29T20:55:00.000Z",
     "timezone": "America/Sao_Paulo",
-    "status": "agendado",
+    "status": "publicando",
     "approved_at": "2026-12-29T20:50:17.861Z",
     "history": [
       {
@@ -323,6 +323,7 @@
           "scheduled_at": "2026-12-29T20:55:00.000Z"
         }
       }
-    ]
+    ],
+    "last_attempt_at": "2026-12-29T20:55:15.587462+00:00"
   }
 ]
