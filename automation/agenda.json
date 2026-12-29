@@ -272,5 +272,21 @@
     ],
     "cancelled_at": "2026-12-28T21:34:16.731Z",
     "cancel_reason": "Cancelado pelo painel."
+  },
+  {
+    "post_id": 9,
+    "scheduled_at": "2026-12-29T05:40:00.000Z",
+    "timezone": "America/Sao_Paulo",
+    "status": "agendado",
+    "approved_at": "2026-12-29T05:36:28.023Z",
+    "history": [
+      {
+        "event": "aprovado_e_agendado",
+        "at": "2026-12-29T05:36:28.023Z",
+        "detail": {
+          "scheduled_at": "2026-12-29T05:40:00.000Z"
+        }
+      }
+    ]
   }
 ]
